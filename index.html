@@ -86,7 +86,7 @@
       <div id="highlow">H: --°  L: --°</div>
     </div>
   </div>
-  <div id="status">Tap screen once to activate 24/7 stay-awake mode</div>
+  <div id="status">Tap screen once for Full Screen & 24/7 Stay-Awake</div>
 
   <script>
     // 1. Update Clock Every Second
@@ -118,48 +118,59 @@
       80: 'Rain Showers', 81: 'Heavy Showers', 85: 'Snow Showers', 95: 'Thunderstorm'
     };
 
-    async function updateWeather() {
-      try {
-        const url = `https://open-meteo.com{LAT}&longitude=${LON}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=auto`;
-        const res = await fetch(url);
-        const data = await res.json();
+    function updateWeather() {
+      const url = `https://open-meteo.com{LAT}&longitude=${LON}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=America%2FDenver`;
+      fetch(url)
+        .then(res => {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(data => {
+          const currentTemp = Math.round(data.current.temperature_2m);
+          const code = data.current.weather_code;
+          const high = Math.round(data.daily.temperature_2m_max[0]);
+          const low = Math.round(data.daily.temperature_2m_min[0]);
 
-        const currentTemp = Math.round(data.current.temperature_2m);
-        const code = data.current.weather_code;
-        const high = Math.round(data.daily.temperature_2m_max[0]);
-        const low = Math.round(data.daily.temperature_2m_min[0]);
-
-        document.getElementById('temp').textContent = `${currentTemp}°`;
-        document.getElementById('condition').textContent = weatherCodes[code] || 'Clear';
-        document.getElementById('highlow').textContent = `H: ${high}°  L: ${low}°`;
-      } catch (e) {
-        document.getElementById('condition').textContent = 'Weather offline';
-      }
+          document.getElementById('temp').textContent = `${currentTemp}°`;
+          document.getElementById('condition').textContent = weatherCodes[code] || 'Clear';
+          document.getElementById('highlow').textContent = `H: ${high}°  L: ${low}°`;
+        })
+        .catch(err => {
+          document.getElementById('condition').textContent = 'Err: ' + err.message;
+        });
     }
     setInterval(updateWeather, 900000);
     updateWeather();
 
-    // 3. Anti-Timeout Silent Audio Loop (Prevents Echo Show from returning to Home)
+    // 3. Full Screen + Anti-Timeout Silent Audio Loop
     let audioStarted = false;
-    function startSilentLoop() {
+    function activateKiosk() {
+      // Request Full Screen if supported
+      const el = document.documentElement;
+      if (el.requestFullscreen && !document.fullscreenElement) {
+        el.requestFullscreen().catch(() => {});
+      } else if (el.webkitRequestFullscreen && !document.webkitFullscreenElement) {
+        el.webkitRequestFullscreen();
+      }
+
       if (audioStarted) return;
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const oscillator = ctx.createOscillator();
         const gain = ctx.createGain();
-        gain.gain.value = 0.0001; // Virtually silent
+        gain.gain.value = 0.0001;
         oscillator.connect(gain);
         gain.connect(ctx.destination);
         oscillator.start();
         audioStarted = true;
-        document.getElementById('status').textContent = '24/7 Stay-Awake Active';
+        document.getElementById('status').textContent = 'Full Screen & 24/7 Stay-Awake Active';
         setTimeout(() => { document.getElementById('status').style.display = 'none'; }, 4000);
       } catch (err) {
         console.log(err);
       }
     }
-    document.body.addEventListener('click', startSilentLoop);
-    document.body.addEventListener('touchstart', startSilentLoop);
+    document.body.addEventListener('click', activateKiosk);
+    document.body.addEventListener('touchstart', activateKiosk);
   </script>
 </body>
 </html>
