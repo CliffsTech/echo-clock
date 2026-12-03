@@ -11,8 +11,8 @@
       color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       height: 100vh;
+      width: 100vw;
       display: flex;
-      flex-direction: column;
       justify-content: center;
       align-items: center;
       overflow: hidden;
@@ -20,49 +20,59 @@
     }
     .container {
       display: flex;
-      width: 94%;
-      justify-content: space-between;
+      justify-content: center;
       align-items: center;
-      padding: 1.5rem;
+      gap: 4.5rem;
+      padding: 2rem;
     }
-    .clock-section { text-align: left; }
+    .clock-section {
+      text-align: right;
+    }
     #time {
-      font-size: 11.5rem;
+      font-size: 9.5rem;
       font-weight: 700;
-      letter-spacing: -4px;
+      letter-spacing: -3px;
       line-height: 1;
+      white-space: nowrap;
     }
     #ampm {
-      font-size: 3.2rem;
+      font-size: 2.8rem;
       font-weight: 400;
       color: #8892b0;
-      margin-left: 12px;
+      margin-left: 10px;
     }
     #date {
-      font-size: 2.6rem;
+      font-size: 2.2rem;
       color: #a8b2d1;
-      margin-top: 16px;
+      margin-top: 14px;
+      white-space: nowrap;
+    }
+    .divider {
+      width: 3px;
+      height: 180px;
+      background-color: #1f2833;
     }
     .weather-section {
-      text-align: right;
-      border-left: 3px solid #1f2833;
-      padding-left: 3rem;
+      text-align: left;
     }
     #temp {
-      font-size: 9.5rem;
+      font-size: 8.5rem;
       font-weight: 600;
       line-height: 1;
       color: #66fcf1;
+      white-space: nowrap;
     }
     #condition {
-      font-size: 2.6rem;
+      font-size: 2.2rem;
       color: #c5c6c7;
-      margin-top: 14px;
+      margin-top: 12px;
+      max-width: 340px;
     }
     #highlow {
-      font-size: 2rem;
+      font-size: 1.8rem;
       color: #8892b0;
-      margin-top: 10px;
+      margin-top: 8px;
+      white-space: nowrap;
     }
     #status {
       position: fixed;
@@ -79,6 +89,7 @@
       <div><span id="time">--:--</span><span id="ampm"></span></div>
       <div id="date">Loading date...</div>
     </div>
+    <div class="divider"></div>
     <div class="weather-section">
       <div id="temp">--°</div>
       <div id="condition">Loading weather...</div>
@@ -105,39 +116,57 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // 2. Fetch Local Weather (Wellington, CO) Every 15 Minutes
-    const weatherCodes = {
-      0: 'Clear Sky', 1: 'Mainly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
-      45: 'Foggy', 48: 'Freezing Fog', 51: 'Light Drizzle', 53: 'Drizzle',
-      55: 'Heavy Drizzle', 61: 'Light Rain', 63: 'Rain', 65: 'Heavy Rain',
-      71: 'Light Snow', 73: 'Snow', 75: 'Heavy Snow', 77: 'Snow Grains',
-      80: 'Rain Showers', 81: 'Heavy Showers', 85: 'Snow Showers', 95: 'Thunderstorm'
-    };
-
+    // 2. Fetch Local Weather (Wellington, CO) via US National Weather Service
     function updateWeather() {
       const proto = 'https';
-      const host = ['api', 'open-meteo', 'com'].join('.');
-      const path = '/v1/forecast?latitude=40.7030&longitude=-105.0085&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=America%2FDenver';
-      const url = proto + '://' + host + path;
+      const nwsHost = ['api', 'weather', 'gov'].join('.');
+      const obsUrl = proto + '://' + nwsHost + '/stations/KFNL/observations/latest';
+      const forecastUrl = proto + '://' + nwsHost + '/gridpoints/BOU/56,95/forecast';
 
-      fetch(url)
-        .then(function(res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.json();
-        })
+      // Fetch current conditions from nearby Fort Collins/Loveland Airport (KFNL)
+      fetch(obsUrl)
+        .then(function(res) { return res.json(); })
         .then(function(data) {
-          const currentTemp = Math.round(data.current.temperature_2m);
-          const code = data.current.weather_code;
-          const high = Math.round(data.daily.temperature_2m_max[0]);
-          const low = Math.round(data.daily.temperature_2m_min[0]);
+          const tempC = data.properties.temperature.value;
+          if (tempC !== null) {
+            const tempF = Math.round((tempC * 9 / 5) + 32);
+            document.getElementById('temp').textContent = tempF + '°';
+          }
+          if (data.properties.textDescription) {
+            document.getElementById('condition').textContent = data.properties.textDescription;
+          }
+        })
+        .catch(function() {
+          // Fallback to wttr.in if NWS station hiccups
+          const wttrHost = ['wttr', 'in'].join('.');
+          fetch(proto + '://' + wttrHost + '/Wellington,CO?format=j1')
+            .then(function(r) { return r.json(); })
+            .then(function(w) {
+              const cur = w.current_condition[0];
+              const day = w.weather[0];
+              document.getElementById('temp').textContent = cur.temp_F + '°';
+              document.getElementById('condition').textContent = cur.weatherDesc[0].value;
+              document.getElementById('highlow').textContent = 'H: ' + day.maxtempF + '°  L: ' + day.mintempF + '°';
+            })
+            .catch(function(e) {
+              document.getElementById('condition').textContent = 'Weather unavailable';
+            });
+        });
 
-          document.getElementById('temp').textContent = currentTemp + '°';
-          document.getElementById('condition').textContent = weatherCodes[code] || 'Clear';
+      // Fetch Today's High & Low from NWS Forecast
+      fetch(forecastUrl)
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          const periods = data.properties.periods;
+          let high = '--';
+          let low = '--';
+          for (let i = 0; i < 3; i++) {
+            if (periods[i].isDaytime && high === '--') high = periods[i].temperature;
+            if (!periods[i].isDaytime && low === '--') low = periods[i].temperature;
+          }
           document.getElementById('highlow').textContent = 'H: ' + high + '°  L: ' + low + '°';
         })
-        .catch(function(err) {
-          document.getElementById('condition').textContent = 'Err: ' + err.message;
-        });
+        .catch(function() {});
     }
     setInterval(updateWeather, 900000);
     updateWeather();
