@@ -116,7 +116,7 @@
     };
 
     function updateWeather() {
-      const url = 'https://open-meteo.com';
+      const url = 'https://' + '://open-meteo.com';
       fetch(url)
         .then(function(res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
