@@ -97,7 +97,7 @@
       const ampm = hours >= 12 ? 'PM' : 'AM';
       hours = hours % 12 || 12;
 
-      document.getElementById('time').textContent = `${hours}:${minutes}`;
+      document.getElementById('time').textContent = hours + ':' + minutes;
       document.getElementById('ampm').textContent = ampm;
 
       const options = { weekday: 'long', month: 'long', day: 'numeric' };
@@ -107,9 +107,6 @@
     updateClock();
 
     // 2. Fetch Local Weather (Wellington, CO) Every 15 Minutes
-    const LAT = 40.7030;
-    const LON = -105.0085;
-
     const weatherCodes = {
       0: 'Clear Sky', 1: 'Mainly Clear', 2: 'Partly Cloudy', 3: 'Overcast',
       45: 'Foggy', 48: 'Freezing Fog', 51: 'Light Drizzle', 53: 'Drizzle',
@@ -119,23 +116,23 @@
     };
 
     function updateWeather() {
-      const url = `https://open-meteo.com{LAT}&longitude=${LON}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=America%2FDenver`;
+      const url = 'https://open-meteo.com';
       fetch(url)
-        .then(res => {
+        .then(function(res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
         })
-        .then(data => {
+        .then(function(data) {
           const currentTemp = Math.round(data.current.temperature_2m);
           const code = data.current.weather_code;
           const high = Math.round(data.daily.temperature_2m_max[0]);
           const low = Math.round(data.daily.temperature_2m_min[0]);
 
-          document.getElementById('temp').textContent = `${currentTemp}°`;
+          document.getElementById('temp').textContent = currentTemp + '°';
           document.getElementById('condition').textContent = weatherCodes[code] || 'Clear';
-          document.getElementById('highlow').textContent = `H: ${high}°  L: ${low}°`;
+          document.getElementById('highlow').textContent = 'H: ' + high + '°  L: ' + low + '°';
         })
-        .catch(err => {
+        .catch(function(err) {
           document.getElementById('condition').textContent = 'Err: ' + err.message;
         });
     }
@@ -145,10 +142,9 @@
     // 3. Full Screen + Anti-Timeout Silent Audio Loop
     let audioStarted = false;
     function activateKiosk() {
-      // Request Full Screen if supported
       const el = document.documentElement;
       if (el.requestFullscreen && !document.fullscreenElement) {
-        el.requestFullscreen().catch(() => {});
+        el.requestFullscreen().catch(function() {});
       } else if (el.webkitRequestFullscreen && !document.webkitFullscreenElement) {
         el.webkitRequestFullscreen();
       }
@@ -164,7 +160,7 @@
         oscillator.start();
         audioStarted = true;
         document.getElementById('status').textContent = 'Full Screen & 24/7 Stay-Awake Active';
-        setTimeout(() => { document.getElementById('status').style.display = 'none'; }, 4000);
+        setTimeout(function() { document.getElementById('status').style.display = 'none'; }, 4000);
       } catch (err) {
         console.log(err);
       }
